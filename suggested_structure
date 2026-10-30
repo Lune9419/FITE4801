@@ -1,0 +1,70 @@
+├── README.md                          # Project overview, setup, how to run
+├── requirements.txt                   # All Python dependencies
+├── .gitignore
+├── config/
+│   └── settings.yaml                  # Paths, backtest period, rebalancing frequency, risk-free rate, etc.
+│
+├── data/
+│   ├── raw/                           # Original downloaded files (never overwrite)
+│   │   ├── mpfa_fund_platform/        # Scraped / downloaded from MPFA Fund Platform
+│   │   └── trustee_unit_prices/       # Historical unit prices from trustees
+│   ├── processed/                     # Cleaned data ready for use
+│   │   ├── fund_list.parquet
+│   │   ├── monthly_returns.parquet
+│   │   └── covariance_matrices/
+│   └── external/                      # Any extra reference data
+│
+├── src/
+│   ├── data/
+│   │   ├── collect_mpfa.py            # Scrape / download from MPFA Fund Platform
+│   │   ├── collect_unit_prices.py     # Download historical unit prices from trustees
+│   │   ├── clean_and_process.py       # Clean, align dates, calculate returns
+│   │   └── load_data.py               # Helper functions to load processed data
+│   │
+│   ├── risk_profiling/
+│   │   ├── questionnaire.py           # Scenario-based questions
+│   │   └── map_to_lambda.py           # Convert answers → continuous λ
+│   │
+│   ├── optimization/
+│   │   ├── expected_returns.py
+│   │   ├── covariance.py
+│   │   ├── utility_maximization.py    # Core: max U = E(R) - ½λσ²
+│   │   └── efficient_frontier.py      # Optional visualisation
+│   │
+│   ├── backtesting/
+│   │   ├── engine.py                  # Main backtest loop (monthly returns + rebalancing)
+│   │   ├── metrics.py                 # Total return, volatility, Sharpe, max drawdown
+│   │   └── compare_to_default.py      # Head-to-head vs provider default
+│   │
+│   └── utils/
+│       ├── helpers.py
+│       └── constants.py
+│
+├── app/                               # Streamlit frontend
+│   ├── Home.py                        # Landing page
+│   ├── pages/
+│   │   ├── 1_Risk_Questionnaire.py
+│   │   ├── 2_Provider_Selection.py
+│   │   ├── 3_Recommended_Portfolio.py
+│   │   ├── 4_Backtest_Results.py
+│   │   └── 5_About.py
+│   └── components/                    # Reusable UI pieces
+│
+├── notebooks/                         # Exploratory work (not part of production)
+│   ├── 01_data_exploration.ipynb
+│   ├── 02_lambda_mapping_tests.ipynb
+│   └── 03_backtest_prototype.ipynb
+│
+├── tests/                             # Unit tests
+│   ├── test_optimization.py
+│   ├── test_backtesting.py
+│   └── test_data_pipeline.py
+│
+├── docs/                              # Extra documentation
+│   ├── data_sources.md                # Exact MPFA fields + trustee links
+│   ├── methodology.md                 # Utility formula, rebalancing rules, etc.
+│   └── evaluation_design.md
+│
+└── scripts/
+    ├── run_full_pipeline.py           # One-click: collect → process → optimise → backtest
+    └── update_data.py                 # Refresh latest MPFA + unit prices
