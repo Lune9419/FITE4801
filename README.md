@@ -2,6 +2,18 @@
 
 Aims to turn the passive MPF default choice into a personalized, risk-matched portfolio recommendation for Hong Kong employees.
 
+## Setup
+
+Requires Python 3.11+.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt   # also installs src/mpf in editable mode
+pytest                            # run tests
+streamlit run app/Home.py         # run the app
+```
+
 ## User Journey
 
 1. User answers a behavioral risk questionnaire.
