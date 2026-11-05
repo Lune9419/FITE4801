@@ -1,0 +1,31 @@
+# Project settings shared by the pipeline, backtest and app.
+# Fix these before any backtest run; change them only with team agreement.
+# New assumptions are explained in docs/assumptions.md.
+
+[schemes]
+pilot = "hsbc_supertrust_plus"  # provisional: pending the data-availability check
+
+# The four largest schemes by net asset value (see CLAUDE.md).
+[schemes.names]
+manulife_global_select = "Manulife Global Select (MPF) Scheme"
+hsbc_supertrust_plus = "HSBC MPF SuperTrust Plus"
+sunlife_rainbow = "Sun Life Rainbow MPF Scheme"
+aia_prime_value_choice = "AIA MPF Prime Value Choice"
+
+[analysis]
+window_months = 60
+sensitivity_window_months = [36, 120]
+
+[optimize]
+max_weight = 0.40
+
+[profiling]
+# Limits for open-ended λ intervals; pilot assumptions to calibrate.
+lambda_min = 0.25
+lambda_max = 6.0
+
+[backtest]
+start = "2017-04-01"  # DIS launch date, also the first quarter start (assumption A2)
+rebalance = "quarterly"
+# λ test grid (low, moderate, high): TO DECIDE and fill in before the first run.
+# lambda_grid = { low = ?, moderate = ?, high = ? }
