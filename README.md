@@ -11,7 +11,14 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt   # also installs src/mpf in editable mode
 pytest                            # run tests
-streamlit run app/Home.py         # run the app
+streamlit run app/app.py          # run the app
+```
+
+In GitHub Codespaces, the app needs two extra flags to show in the forwarded port.
+In the Ports tab, set port 8501 to Public, then open its link:
+
+```bash
+streamlit run app/app.py --server.enableCORS false --server.enableXsrfProtection false
 ```
 
 ## User Journey
