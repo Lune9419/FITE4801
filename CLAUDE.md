@@ -84,14 +84,14 @@ Three functions plus an evaluation module, in this order:
 python3 -m venv .venv && source .venv/bin/activate   # Python 3.11+
 pip install -r requirements.txt   # also installs src/mpf, so `import mpf` works
 pytest                            # all tests must pass before opening a PR
-streamlit run app/Home.py
+streamlit run app/app.py
 ```
 
 ## Layout
 
 ```
 config/settings.toml Shared settings (windows, cap, λ limits, backtest start, schemes)
-app/Home.py          The Streamlit app: one page with steps (scheme -> results)
+app/app.py           The Streamlit app: one page with steps (scheme -> results)
 src/mpf/
   config.py          load_settings()
   data/              loaders/<scheme>.py, clean.py, db.py (SQLite I/O)

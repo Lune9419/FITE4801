@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-APP = Path(__file__).resolve().parents[1] / "app" / "Home.py"
+APP = Path(__file__).resolve().parents[1] / "app" / "app.py"
 STEPS = ["SCHEME", "CAPACITY", "ATTITUDE", "SCENARIOS", "PREFERENCES", "RESULTS"]
 
 
