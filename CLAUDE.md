@@ -91,7 +91,7 @@ streamlit run app/Home.py
 
 ```
 config/settings.toml Shared settings (windows, cap, λ limits, backtest start, schemes)
-app/Home.py          Streamlit entry point; pages/ numbered 1_..5_
+app/Home.py          The Streamlit app: one page with steps (scheme -> results)
 src/mpf/
   config.py          load_settings()
   data/              loaders/<scheme>.py, clean.py, db.py (SQLite I/O)
