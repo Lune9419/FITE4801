@@ -2,6 +2,11 @@ import streamlit as st
 import plotly.graph_objects as go
 import numpy as np
 
+from scoring import (
+    CAP_OPTIONS, LIKERT, SCEN_OPTIONS, PREF_ESG, PREF_FEES, ALL_KEYS,
+    step_complete, furthest_step, compute_profile,
+)
+
 # 1. PAGE CONFIG
 st.set_page_config(
     page_title="MPF·Match | Portfolio Optimizer",
@@ -18,29 +23,26 @@ if "step" not in st.session_state:
 if "scheme" not in st.session_state:
     st.session_state.scheme = "Manulife Global Select (MPF) Scheme"
 if "answers" not in st.session_state:
-    st.session_state.answers = {
-        "cap_1": "More than 25 years",
-        "cap_2": "Very stable (e.g. permanent salaried job)",
-        "cap_3": "3 to 12 months",
-        "cap_4": "None",
-        "cap_5": "Some",
-        "att_1": "Neutral",
-        "att_2": "Neutral",
-        "att_3": "Agree",
-        "att_4": "Neutral",
-        "att_5": "Neutral",
-        "att_6": "Disagree",
-        "att_7": "Agree",
-        "att_8": "Agree",
-        "scen_1": "Only if the guaranteed return is at least 7.1%",
-        "scen_2": "Only if the guaranteed return is at least 5.5%",
-        "scen_3": "Only if the guaranteed return is at least 3.5%",
-        "pref_esg": "Yes, favour them",
-        "pref_fees": "Very much, favour lower fees"
-    }
+    # No pre-selected answers: every question starts unanswered (None)
+    st.session_state.answers = {k: None for k in ALL_KEYS}
 
 def reset_app():
     st.session_state.step = 0
+    st.session_state.answers = {k: None for k in ALL_KEYS}
+    # drop the radio widgets' own state so they come back blank
+    for k in [k for k in st.session_state if str(k).startswith("w_")]:
+        del st.session_state[k]
+
+def ask(key, label, opts, horizontal=False):
+    """Radio that starts unselected and stores its answer in session_state.answers."""
+    current = st.session_state.answers.get(key)
+    st.session_state.answers[key] = st.radio(
+        label, opts,
+        index=opts.index(current) if current in opts else None,
+        horizontal=horizontal,
+        key=f"w_{key}",
+        label_visibility="collapsed"
+    )
 
 def next_step():
     if st.session_state.step < len(STEPS) - 1:
@@ -328,11 +330,13 @@ with col_brand:
     st.markdown('<div class="brand-logo">MPF<span class="brand-dot">·</span>Match</div>', unsafe_allow_html=True)
 
 with col_nav:
+    # Only allow jumping up to the first step that still has unanswered questions
+    reachable = furthest_step(st.session_state.answers)
     selected_nav = st.selectbox(
         "Jump to section",
-        options=range(len(STEPS)),
+        options=range(reachable + 1),
         format_func=lambda i: f"Step {i+1}: {STEPS[i].title()}",
-        index=st.session_state.step,
+        index=min(st.session_state.step, reachable),
         label_visibility="collapsed"
     )
     if selected_nav != st.session_state.step:
@@ -406,31 +410,16 @@ elif st.session_state.step == 1:
     st.markdown('<p style="color:#5c6962; margin-bottom:2rem;">How much risk can you afford to take?</p>', unsafe_allow_html=True)
 
     q_cap = [
-        ("cap_1", "01  How many years until you plan to retire?", [
-            "More than 25 years", "10 to 25 years", "Less than 10 years"
-        ]),
-        ("cap_2", "02  How stable is your income?", [
-            "Very stable (e.g. permanent salaried job)", "Somewhat variable", "Unstable or irregular"
-        ]),
-        ("cap_3", "03  How many months of expenses do you hold in liquid savings?", [
-            "12 months or more", "3 to 12 months", "Less than 3 months"
-        ]),
-        ("cap_4", "04  How many people depend on your income?", [
-            "None", "1 or 2", "3 or more"
-        ]),
-        ("cap_5", "05  Besides MPF, what other resources will fund your retirement?", [
-            "Substantial (property, investments, pension)", "Some", "MPF will be my main source"
-        ])
+        ("cap_1", "01  How many years until you plan to retire?"),
+        ("cap_2", "02  How stable is your income?"),
+        ("cap_3", "03  How many months of expenses do you hold in liquid savings?"),
+        ("cap_4", "04  How many people depend on your income?"),
+        ("cap_5", "05  Besides MPF, what other resources will fund your retirement?"),
     ]
 
-    for key, title, opts in q_cap:
+    for key, title in q_cap:
         st.markdown(f"**{title}**")
-        st.session_state.answers[key] = st.radio(
-            title, opts,
-            index=opts.index(st.session_state.answers[key]),
-            key=f"w_{key}",
-            label_visibility="collapsed"
-        )
+        ask(key, title, CAP_OPTIONS[key])
         st.write("")
 
 # ---------------------------------------------------------
@@ -440,7 +429,7 @@ elif st.session_state.step == 2:
     st.markdown('<div class="section-heading">Your attitude to risk</div>', unsafe_allow_html=True)
     st.markdown('<p style="color:#5c6962; margin-bottom:2rem;">How much do you agree with each statement?</p>', unsafe_allow_html=True)
 
-    likert = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"]
+    likert = LIKERT
     statements = [
         ("att_1", "01  I am comfortable investing in assets whose value can swing a lot from year to year."),
         ("att_2", "02  I worry a lot when my investments fall in value, even briefly."),
@@ -454,13 +443,7 @@ elif st.session_state.step == 2:
 
     for key, stmt in statements:
         st.markdown(f"**{stmt}**")
-        st.session_state.answers[key] = st.radio(
-            stmt, likert,
-            index=likert.index(st.session_state.answers[key]),
-            horizontal=True,
-            key=f"w_{key}",
-            label_visibility="collapsed"
-        )
+        ask(key, stmt, likert, horizontal=True)
         st.write("")
 
 # ---------------------------------------------------------
@@ -497,14 +480,10 @@ elif st.session_state.step == 3:
         ])
     ]
 
-    for key, title, opts in scenarios:
+    # answer options come from scoring.SCEN_OPTIONS (single source of truth for scoring)
+    for key, title, _ in scenarios:
         st.markdown(f"**{title}**")
-        st.session_state.answers[key] = st.radio(
-            title, opts,
-            index=opts.index(st.session_state.answers[key]),
-            key=f"w_{key}",
-            label_visibility="collapsed"
-        )
+        ask(key, title, SCEN_OPTIONS[key])
         st.write("")
 
 # ---------------------------------------------------------
@@ -515,53 +494,39 @@ elif st.session_state.step == 4:
     st.markdown('<p style="color:#5c6962; margin-bottom:2rem;">These tilt fund selection but don\'t change your risk score.</p>', unsafe_allow_html=True)
 
     st.markdown("**01  Do you prefer ESG / sustainable funds?**")
-    esg_opts = ["Yes, favour them", "No preference"]
-    st.session_state.answers["pref_esg"] = st.radio(
-        "ESG preference", esg_opts,
-        index=esg_opts.index(st.session_state.answers["pref_esg"]),
-        key="w_esg",
-        label_visibility="collapsed"
-    )
+    ask("pref_esg", "ESG preference", PREF_ESG)
     st.write("")
 
     st.markdown("**02  How much do fund fees matter to you?**")
-    fee_opts = ["Very much, favour lower fees", "Somewhat"]
-    st.session_state.answers["pref_fees"] = st.radio(
-        "Fee preference", fee_opts,
-        index=fee_opts.index(st.session_state.answers["pref_fees"]),
-        key="w_fees",
-        label_visibility="collapsed"
-    )
+    ask("pref_fees", "Fee preference", PREF_FEES)
 
 # ---------------------------------------------------------
 # STEP 5: RESULTS DASHBOARD
 # ---------------------------------------------------------
 elif st.session_state.step == 5:
-    scen_map = {
-        "Only if the guaranteed return is at least 10.0%": 1.2,
-        "Only if the guaranteed return is at least 9.3%": 1.8,
-        "Only if the guaranteed return is at least 8.6%": 2.4,
-        "Only if the guaranteed return is at least 7.1%": 3.0,
-        "Only if the guaranteed return is at least 5.7%": 3.8,
-        "Only if the guaranteed return is at least 3.5%": 4.6,
-    }
-    lam = scen_map.get(st.session_state.answers["scen_1"], 3.00)
+    # Every answer now feeds the score (see scoring.py)
+    prof = compute_profile(st.session_state.answers)
+    lam = prof["lam"]
+    profile_name = prof["profile"]
 
-    if lam <= 2.0:
-        profile_name = "Growth"
+    # PLACEHOLDER allocations/metrics per profile until the optimiser (member B/C data) is plugged in
+    if profile_name == "Growth":
         weights = [40.0, 20.0, 40.0]
         exp_ret, vol, sharpe, bad_yr = 4.5, 11.2, 0.27, -14.8
-    elif lam <= 3.4:
-        profile_name = "Balanced"
+    elif profile_name == "Balanced":
         weights = [40.0, 32.0, 28.0]
         exp_ret, vol, sharpe, bad_yr = 3.3, 8.7, 0.21, -11.1
     else:
-        profile_name = "Conservative"
         weights = [20.0, 55.0, 25.0]
         exp_ret, vol, sharpe, bad_yr = 2.4, 5.8, 0.16, -6.9
 
     provider_short = st.session_state.scheme.split()[0]
-    esg_label = "ESG Global Equity Fund" if st.session_state.answers["pref_esg"] == "Yes, favour them" else "Global Equity Fund"
+    esg_label = "ESG Global Equity Fund" if prof["esg"] else "Global Equity Fund"
+    cap_note = (
+        '<div style="margin-top:0.9rem; font-size:0.8rem; color:#a3b8ae;">'
+        'Your financial capacity limits how much risk we recommend, so λ was raised to your capacity floor.</div>'
+        if prof["capacity_binding"] else ""
+    )
 
     st.markdown(f"""
     <div class="hero-result-card">
@@ -569,12 +534,17 @@ elif st.session_state.step == 5:
         <div class="hero-profile">{profile_name}</div>
         <div class="hero-stats">
             <div>λ = <strong>{lam:.2f}</strong></div>
-            <div>Scenario games λ: <strong>{lam:.2f}</strong></div>
-            <div>Capacity floor: <strong>1.60</strong></div>
-            <div>Attitude score: <strong>41/100</strong></div>
+            <div>Scenario games λ: <strong>{prof["lam_scen"]:.2f}</strong></div>
+            <div>Capacity floor: <strong>{prof["lam_floor"]:.2f}</strong></div>
+            <div>Attitude score: <strong>{prof["att_score"]:.0f}/100</strong></div>
         </div>
+        {cap_note}
     </div>
     """, unsafe_allow_html=True)
+
+    if prof["scenario_inconsistent"]:
+        st.warning("Your three scenario answers differ quite a lot, so your risk score is less certain. "
+                   "Consider going back to review them.")
 
     st.markdown(f"""
     <div class="ui-card">
@@ -801,6 +771,9 @@ with col_back:
 with col_next:
     if st.session_state.step < len(STEPS) - 1:
         next_label = "See my portfolio  →" if st.session_state.step == 4 else "Continue  →"
-        if st.button(next_label, type="primary", use_container_width=True):
+        step_done = st.session_state.step == 0 or step_complete(st.session_state.answers, st.session_state.step)
+        if st.button(next_label, type="primary", use_container_width=True, disabled=not step_done):
             next_step()
             st.rerun()
+        if not step_done:
+            st.caption("Answer every question to continue.")
