@@ -49,6 +49,23 @@ def test_all_funds_file_in_a_subfolder_gives_one_row_per_fund_and_day(tmp_path):
     }
 
 
+def test_blank_prices_before_launch_are_dropped(tmp_path):
+    # A fund launched mid-month has blank cells (" ") for the days before its launch.
+    path = tmp_path / "All SuperTrust Plus Funds_20261101-20261130.csv"
+    path.write_text(
+        '\ufeff"","2026-11-10","2026-11-10","2026-11-11","2026-11-11",\n'
+        '"Constituent Fund","BID","OFFER","BID","OFFER",\n'
+        '"Global Retirement Income Fund"," "," ","10.0000","10.0000",\n'
+        '"Growth Fund","31.0000","31.0000","31.1000","31.1000",\n',
+        encoding="utf-8",
+    )
+    df = load_hsbc(tmp_path)
+    gri = df[df["fund_id"] == "GRI"]
+    assert gri["date"].tolist() == [pd.Timestamp("2026-11-11")]
+    assert gri["unit_price"].tolist() == [10.0]
+    assert len(df[df["fund_id"] == "GRF"]) == 2
+
+
 def test_unknown_fund_name_raises(tmp_path):
     write_hsbc_csv(tmp_path / "New.csv", "Some New Fund", {"2026-01-29": 10.0})
     with pytest.raises(ValueError, match="FUND_ID_MAP"):
