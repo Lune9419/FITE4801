@@ -3,8 +3,8 @@
 from pathlib import Path
 import pandas as pd
 
-# Short codes we will use as fund_id: all 20 constituent funds in the scheme
-# (names from the MPFA Fund Information Table, as of 31 Aug 2026).
+# Short codes we will use as fund_id: every constituent fund in the scheme
+# (names from the MPFA Fund Information Table as of 31 Aug 2026, plus funds launched since).
 FUND_ID_MAP = {
     "Age 65 Plus Fund": "A65",
     "Asia Pacific Equity Fund": "APE",
@@ -14,6 +14,7 @@ FUND_ID_MAP = {
     "European Equity Fund": "EUE",
     "Global Bond Fund": "GBF",
     "Global Equity Fund": "GEF",
+    "Global Retirement Income Fund": "GRI",  # launched Nov 2026; first price 2026-11-11
     "Growth Fund": "GRF",
     "Guaranteed Fund": "GTF",
     "Hang Seng China Enterprises Index Tracking Fund": "HSCEI",
@@ -61,7 +62,7 @@ def load_one_file(path: Path) -> pd.DataFrame:
 
     df = pd.concat(pieces, ignore_index=True)
 
-    # Drop any rows where price could not be read
+    # Drop rows without a price, e.g. blank cells before a fund's launch date
     df = df.dropna(subset=["unit_price"])
     return df
 
